@@ -1689,8 +1689,12 @@ class AAC_Configurator(object):
         rsp = None
         old_policy = optional_list(filter_list('uri', policy.uri, existing_policies))[0]
         if old_policy:
-            rsp = self.aac.authentication.update_policy(old_policy['id'], name=policy.name, policy=policy.policy, uri=policy.uri,
-                    description=policy.description, predefined=old_policy['predefined'], enabled=policy.enabled)
+            methodArgs= self.aac.authentication.get_policy(old_policy.get("id", "-1")).json or {}
+            methodArgs = remap_keys(methodArgs, {'userlastmodified': 'user_last_modified',
+                    'datecreated': 'date_created', 'lastmodified': 'last_modified'})
+            methodArgs.update(policy)
+            del methodArgs['id']
+            rsp = self.aac.authentication.update_policy(old_policy['id'], **methodArgs)
         else:
             rsp = self.aac.authentication.create_policy(name=policy.name, policy=policy.policy, 
                                 uri=policy.uri, description=policy.description, enabled=policy.enabled)
