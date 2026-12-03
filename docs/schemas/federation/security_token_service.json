@@ -221,12 +221,12 @@
         },
         "source": {
           "type": "string",
-          "description": "The attribute source value or name. Attribute source names will be converted to the IVIA internal identifier. The Attribute sources are configured by the ``attribute_sources`` federation property."
+          "description": "The attribute source value or name. Attribute source names will be converted to the IVIA internal identifier. Attribute sources are configured by the ``attribute_sources`` federation property."
         }
       },
       "required": [
         "name",
-        "attribute"
+        "source"
       ]
     },
     "ChainPropertyItem": {
