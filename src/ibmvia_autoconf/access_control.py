@@ -1375,7 +1375,8 @@ class AAC_Configurator(object):
         if definition.oidc:
             methodArgs.update({
                 "oidc_enabled": True, "iss": definition.oidc.iss, "poc": definition.oidc.poc, "lifetime": definition.oidc.lifetime,
-                "alg": definition.oidc.alg, "db": definition.oidc.db, "cert": definition.oidc.cert
+                "alg": definition.oidc.alg, "db": definition.oidc.db, "cert": definition.oidc.cert, "dynamic_clients": definition.dynamic_clients,
+                "issue_secret": definition.issue_secret
             })
             if definition.oidc.enc:
                 methodArgs.update({
