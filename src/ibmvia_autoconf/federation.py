@@ -485,7 +485,7 @@ class FED_Configurator(object):
     def _chain_template_name_to_id(self, template_name, chain_templates):
         return optional_list(filter_list('name', template_name, chain_templates))[0].get('id', template_name)
 
-    def _remap_sts_chain_keys(self, chain, chain_templates, mapping_rules) -> typing.Dict[str, typing.Any]:
+    def _remap_sts_chain_keys(self, chain, chain_templates, mapping_rules, attributes) -> typing.Dict[str, typing.Any]:
         remap = {"issuer": "issuer_",
                     "validation_key": "validation_",
                     "signature": "sign_",
@@ -494,6 +494,7 @@ class FED_Configurator(object):
         if "properties" in chain.keys():
             chain["self_properties"] = chain['properties'].get("myself", [])
             chain["partner_properties"] = chain['properties'].get("partner", [])
+            attribute_sources = chain['properties'].get("attributes", [])
             del chain['properties']
             for config_key in ["self_properties", "partner_properties"]:
                 for i, entry in enumerate(chain.get(config_key, [])):
@@ -509,6 +510,13 @@ class FED_Configurator(object):
                             entry['value'] = [self._mapping_rule_to_id(ruleName, rules=mapping_rules)] #Convert to id
                         entry["name"] = self._chain_index_to_prefix(chain.chain_template, entry.get("index", -1), chain_templates) + "." + entry["name"]
                         del entry["index"] #Convert index to chain template prefix and remove index from properties
+            if attribute_sources:
+                chain["attribute_sources"] = []
+                for attribute in attribute_sources:
+                    mapped_attribute = optional_list(filter_list('name', attribute['source'], attributes))[0]
+                    if mapped_attribute:
+                        attribute['source'] = mapped_attribute['id']
+                    chain["attribute_sources"].append(attribute)
         temp = {}
         for key, new_key_prefix in remap.items():
             if key in chain.keys()   and isinstance(chain.get(key), dict):
@@ -722,12 +730,13 @@ class FED_Configurator(object):
                 old_chains = optional_list(self.fed.sts.list_chains().json)
                 chain_templates = optional_list(self.fed.sts.list_templates().json)
                 mapping_rules = optional_list(self.factory.get_access_control().mapping_rules.list_rules().json)
+                attribute_sources = optional_list(self.factory.get_federation().attribute_sources.list_attribute_sources().json)
                 for chain in sts.chains:
                     existing = optional_list(filter_list('name', chain.name, old_chains))[0]
                     rsp = None
                     verb = None
                     methodArgs = copy.deepcopy(chain)
-                    methodArgs = self._remap_sts_chain_keys(methodArgs, chain_templates, mapping_rules)
+                    methodArgs = self._remap_sts_chain_keys(methodArgs, chain_templates, mapping_rules, attribute_sources)
                     _logger.debug("Remapped STS Chain Properties:\n{}".format(json.dumps(methodArgs, indent=4)))
                     if existing:
                         rsp = self.fed.sts.update_chain(existing['id'], **methodArgs)
