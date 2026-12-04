@@ -126,7 +126,7 @@
         },
         "db2_ssl_version": {
           "type": "string",
-          "description": "The SSL protocol version to use when communicating with the DB2 server. If not specified, the system default will be used."
+          "description": "The SSL protocol version to use when communicating with the DB2 server. If not specified, the system default will be used. This property is only valid if ``type`` is 'db2'"
         }
       },
       "required": [
