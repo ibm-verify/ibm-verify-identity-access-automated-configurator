@@ -73,7 +73,7 @@
         },
         "dns": {
           "type": "string",
-          "description": "DNS server for the Domain Realm."
+          "description": "DNS suffix for the Domain Realm."
         }
       },
       "required": ["realm", "dns"]
