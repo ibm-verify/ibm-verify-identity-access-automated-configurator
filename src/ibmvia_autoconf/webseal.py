@@ -7,9 +7,10 @@ import logging
 import json
 import typing
 import copy
+import os
 
-from .util.configure_util import config_base_dir, deploy_pending_changes
-from .util.data_util import prefix_keys, Map, FILE_LOADER, optional_list, filter_list
+from .util.configure_util import deploy_pending_changes
+from .util.data_util import prefix_keys, Map, FILE_LOADER, optional_list, filter_list, config_base_dir
 
 from .util.api_tracker import track_failure
 _logger = logging.getLogger(__name__)
@@ -1355,15 +1356,32 @@ class WEB_Configurator(object):
                 track_failure('webseal', 'ltpa_keyfile', rsp, {"file": keyfile})
                 _logger.error(f"Faield to import the {keyfile} LTPA keyfile:\n{rsp.data}")
 
+    def __get_krb5_prop_name(self, _id, subsection, name):
+        key = _id
+        if name and subsection:
+            key = f"{_id}/{subsection}"
+
+        return key
 
     def __create_kerberos_property(self, _id, subsection, name, value):
-        rsp = self.web.kerberos.create(_id=_id, name=name, value=value)
+        key = self.__get_krb5_prop_name(_id, subsection, name)
+        rsp = self.web.kerberos.create(section_id=key, subsection=subsection, name=name, value=value)
         if rsp.success == True:
             _logger.info("Successfully configured Kerberos property")
         else:
             track_failure('webseal', 'kerberos/properties', rsp, request_data={'id': _id, 'name': name, 'value': value})
-            _logger.error("Failed to configure Kerberos property:\nsubsection: {} name: {} value:{}\n{}".format(
-                            subsection, name, value, rsp.data))
+            _logger.error(f"Failed to configure Kerberos property :: prop: {key} value:{value}\n{rsp.data}")
+
+    def __update_kerberos_property(self, _id, subsection, name, value):
+        key = self.__get_krb5_prop_name(_id, subsection, name)
+        if name:
+            key += f"/{name}"
+        rsp = self.web.kerberos.update(section_id=key, value=value)
+        if rsp.success == True:
+            _logger.info("Successfully updated Kerberos property")
+        else:
+            track_failure('webseal', 'kerberos/properties', rsp, request_data={'id': _id, 'name': name, 'value': value})
+            _logger.error(f"Failed to update Kerberos property :: prop: {key} value:{value}\n{rsp.data}")
 
 
     class Kerberos(typing.TypedDict):
@@ -1409,16 +1427,22 @@ class WEB_Configurator(object):
         'TODO.'
 
     def kerberos(self, config):
-        if config.libdefault != None:
-            for kerbdef, value in config.libdefault: self.__create_kerberos_property('libdefault', kerbdef, kerbdef, value)
+        if config.libdefaults != None:
+            for kerbprop, value in config.libdefaults.items():       
+                exists = self.web.kerberos.get(f"libdefaults/{kerbprop}").success
+                if exists == True:
+                    self.__update_kerberos_property('libdefaults', None, kerbprop, value)
+                else:
+                    self.__create_kerberos_property('libdefaults', None, kerbprop, value)
         if config.realms != None:
             for realm in config.realms:
                 self.__create_kerberos_property("realms", realm.name, None, None)
                 if realm.properties != None:
-                    for k, v in realm.properties: self.__create_kerberos_property("realms/" + realm.name, None, k, v)
+                    for entry in realm.properties:
+                        for k, v in entry.items(): self.__create_kerberos_property("realms/" + realm.name, None, k, v)
         if config.domain_realms != None:
             for domain_realm in config.domain_realms: self.__create_kerberos_property("domain_realm", None,
-                    domain_realm.name, domain_realm.dns)
+                    domain_realm.dns, domain_realm.realm)
         if config.capaths != None:
             for capath in config.capaths:
                 self.__create_kerberos_property("capaths", capath.name, None, None)
@@ -1428,7 +1452,7 @@ class WEB_Configurator(object):
         if config.keytabs != None:
             for kf in config.keytabs:
                 if not kf.startswith('/'):
-                    kf = config_base_dir() + kf
+                    kf = os.path.join(str(config_base_dir()), str(kf))
                 rsp = self.web.kerberos.import_keytab(kf)
                 if rsp.success == True:
                     _logger.info("Successfully imported Kerberos Keytab file")
@@ -2045,8 +2069,8 @@ class WEB_Configurator(object):
         if websealConfig.ltpa_keyfiles != None:
             self.ltpa_keyfiles(websealConfig.ltpa_keyfiles)
 
-        if websealConfig.kerberos != None:
-            self.kerberos(websealConfig.kerberos)
+        #if websealConfig.kerberos != None: done in configure.py configure base
+        #    self.kerberos(websealConfig.kerberos)
 
         if websealConfig.password_strength != None:
             self.password_strength(websealConfig.password_strength)
@@ -2059,12 +2083,12 @@ class WEB_Configurator(object):
         if websealConfig.reverse_proxy != None:
             for proxy in websealConfig.reverse_proxy:
                 self.wrp(websealConfig.runtime, proxy)
-
-        if websealConfig.pdadmin != None:
-            self.pdadmin(websealConfig.runtime, websealConfig.pdadmin)
         
         if websealConfig.api_access_control != None:
             self.api_access_control(websealConfig.runtime, websealConfig.api_access_control)
+
+        if websealConfig.pdadmin != None:
+            self.pdadmin(websealConfig.runtime, websealConfig.pdadmin)
 
 if __name__ == "__main__":
     import sys

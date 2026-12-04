@@ -13,10 +13,11 @@ from .util.constants import HEADERS
 from .util.configure_util import deploy_pending_changes
 from .util.data_util import Map
 from .util.api_tracker import track_failure
+from .deployment_base import DeploymentBase
 
 _logger = logging.getLogger(__name__)
 
-class Docker_Configurator(object):
+class Docker_Configurator(DeploymentBase):
 
     config = Map()
     #factory = None
@@ -101,9 +102,13 @@ class Docker_Configurator(object):
         database = copy.deepcopy(config_database)
         methodArgs = {'db_type': database.pop('type'), 'host': database.pop('host'), 'port': database.pop('port'),
                         'secure': database.pop('ssl'), 'db_key_store': database.pop('ssl_keystore', None), 'embedded': False,
-                        'user': database.pop('user'), 'passwd': database.pop('password'), 'db_name': database.pop('db_name'),
-                        'extra_config': database
+                        'user': database.pop('user'), 'passwd': database.pop('password', None), 'db_name': database.pop('db_name')
             }
+        if database: # have extra config, prefix with cfgdb_
+            extra_config = {}
+            for key in database.keys():
+                extra_config['cfgdb_' + key if not key.startswith('cfgdb_') else key] = database.get(key)
+            methodArgs['extra_config'] = extra_config
         rsp = self.factory.get_system_settings().cluster.set_config_db(**methodArgs)
         if rsp.success == True:
             _logger.info("Successfully configured config database")
@@ -117,9 +122,13 @@ class Docker_Configurator(object):
         database = copy.deepcopy(runtime_database)
         methodArgs = {'db_type': database.pop('type'), 'host': database.pop('host'), 'port': database.pop('port'),
                         'secure': database.pop('ssl'), 'db_key_store': database.pop('ssl_keystore', None), 
-                        'user': database.pop('user'), 'passwd': database.pop('password'), 'db_name': database.pop('db_name'), 
-                        'extra_config': database
+                        'user': database.pop('user'), 'passwd': database.pop('password', None), 'db_name': database.pop('db_name')
             }
+        if database: # have extra config, prefix with hvdb_
+            extra_config = {}
+            for key in database.keys():
+                extra_config['hvdb_' + key if not key.startswith('hvdb_') else key] = database.get(key)
+            methodArgs['extra_config'] = extra_config
         rsp = self.factory.get_system_settings().cluster.set_runtime_db(**methodArgs)
         if rsp.success == True:
             _logger.info("Successfully configured HVDB")
@@ -150,13 +159,12 @@ class Docker_Configurator(object):
                 _logger.error("Failed to configure DSC with config:\n{}\n{}".format(
                     json.dumps(clusterConfig.dsc, indent=4), rsp.data))
 
-
-
     def configure(self):
         containerConfig = self.config.container
         if containerConfig == None:
             _logger.info("Unable to find container specific configuration")
             return
+        self.kerberos_config(self.config.container, self.config.webseal, self.factory)
         self.configure_database_and_dsc(containerConfig.cluster)
         if self.needsRestart == True:
             deploy_pending_changes(self.factory, self.config, restartContainers=False)
@@ -165,6 +173,6 @@ if __name__ == "__main__":
     from .util.configure_util import config_yaml
     from pyivia import Factory
     import sys
-    c = Docker_Configurator(
-                Factory(sys.argv[1], sys.argv[2], sys.argv[3]), config_yaml())
-    c.configure()
+    Docker_Configurator(
+            config_yaml(), Factory(
+            sys.argv[1], sys.argv[2], sys.argv[3])).configure()
