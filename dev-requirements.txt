@@ -1,3 +1,4 @@
+cython<3.0.0
 packaging>=22.0
 pyivia
 pyyaml
