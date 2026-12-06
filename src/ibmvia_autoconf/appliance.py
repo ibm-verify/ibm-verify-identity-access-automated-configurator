@@ -10,10 +10,11 @@ from .util.constants import HEADERS
 from .util.configure_util import config_yaml, deploy_pending_changes
 from .util.data_util import Map, optional_list, filter_list, prefix_keys, FILE_LOADER
 from .util.api_tracker import track_failure
+from .deployment_base import DeploymentBase
 
 _logger = logging.getLogger(__name__)
 
-class Appliance_Configurator(object):
+class Appliance_Configurator(DeploymentBase):
 
     config = Map()
     #appliance = None
@@ -417,14 +418,18 @@ class Appliance_Configurator(object):
             methodArgs = {"embedded": False, "db_type": confDbExtraConfig.pop('type'), 'host': confDbExtraConfig.pop('host'),
                           'port': confDbExtraConfig.pop('port'), 'secure': confDbExtraConfig.pop('ssl'), 
                           'db_keystore': confDbExtraConfig.pop('ssl_keystore'), 'user': confDbExtraConfig.pop('user'), 
-                          'passwd': confDbExtraConfig.pop('password'), 'db_name': confDbExtraConfig.pop('db_name'), 
-                          'extra_config': confDbExtraConfig
+                          'passwd': confDbExtraConfig.pop('password', None), 'db_name': confDbExtraConfig.pop('db_name')
                 }
+            if confDbExtraConfig: # have extra config, prefix with cfgdb_
+                extra_config = {}
+                for key in confDbExtraConfig.keys():
+                    extra_config['cfgdb_' + key if not key.startswith('cfgdb_') else key] = confDbExtraConfig.get(key)
+                methodArgs['extra_config'] = extra_config
             rsp = self.appliance.get_system_settings().cluster.set_config_db(**methodArgs)
             if rsp.success == True:
                 _logger.info("Successfully set the configuration database")
             else:
-                track_failure('appliance', 'cluster/confdb', rsp, methodArgs)
+                track_failure('appliance', 'cluster/configdb', rsp, methodArgs)
                 _logger.error("Failed to set the configuration database with:{}\n{}".format(
                     json.dumps(config.config_database, indent=4), rsp.data))
         if config.runtime_database != None:
@@ -432,9 +437,13 @@ class Appliance_Configurator(object):
             methodArgs = {'embedded': False, 'db_type': hvdbExtraConfig.pop('type'), 'host': hvdbExtraConfig.pop('host'),
                           'port': hvdbExtraConfig.pop('port'), 'secure': hvdbExtraConfig.pop('ssl'),
                           'db_keystore': hvdbExtraConfig.pop('ssl_keystore'), 'user': hvdbExtraConfig.pop('user'),
-                          'passwd': hvdbExtraConfig.pop('password'), 'db_name': hvdbExtraConfig.pop('db_name'),
-                          'extra_config': hvdbExtraConfig
+                          'passwd': hvdbExtraConfig.pop('password', None), 'db_name': hvdbExtraConfig.pop('db_name')
                 }
+            if hvdbExtraConfig: # have extra config, prefix with hvdb_
+                extra_config = {}
+                for key in hvdbExtraConfig.keys():
+                    extra_config['hvdb_' + key if not key.startswith('hvdb_') else key] = hvdbExtraConfig.get(key)
+                methodArgs['extra_config'] = extra_config
             rsp = self.appliance.get_system_settings().cluster.set_runtime_db(**methodArgs)
             if rsp.success == True:
                 _logger.info("Successfully set the runtime database")
@@ -679,12 +688,16 @@ class Appliance_Configurator(object):
             self._container_images(config.managed_containers)
             self._container_deployments(config.managed_containers)
 
-
     def configure(self):
         self.update_network(self.config.appliance)
         self.date_time(self.config.appliance)
+        self.kerberos_config(self.config.appliance, self.config.webseal, 
+                self.appliance) # before HVDB setup; after network settings
         self.cluster(self.config.appliance)
 
 
 if __name__ == "__main__":
-    Appliance_Configurator(config_yaml(), None).configure()
+    import sys
+    from pyivia import Factory
+    Appliance_Configurator(config_yaml(), 
+            Factory(sys.argv[1], sys.argv[2], sys.argv[3])).configure()
