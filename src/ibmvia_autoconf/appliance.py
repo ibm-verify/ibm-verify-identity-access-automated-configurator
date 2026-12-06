@@ -418,14 +418,18 @@ class Appliance_Configurator(DeploymentBase):
             methodArgs = {"embedded": False, "db_type": confDbExtraConfig.pop('type'), 'host': confDbExtraConfig.pop('host'),
                           'port': confDbExtraConfig.pop('port'), 'secure': confDbExtraConfig.pop('ssl'), 
                           'db_keystore': confDbExtraConfig.pop('ssl_keystore'), 'user': confDbExtraConfig.pop('user'), 
-                          'passwd': confDbExtraConfig.pop('password', None), 'db_name': confDbExtraConfig.pop('db_name'), 
-                          'extra_config': confDbExtraConfig
+                          'passwd': confDbExtraConfig.pop('password', None), 'db_name': confDbExtraConfig.pop('db_name')
                 }
+            if confDbExtraConfig: # have extra config, prefix with cfgdb_
+                extra_config = {}
+                for key in confDbExtraConfig.keys():
+                    extra_config['cfgdb_' + key if not key.startswith('cfgdb_') else key] = confDbExtraConfig.get(key)
+                methodArgs['extra_config'] = extra_config
             rsp = self.appliance.get_system_settings().cluster.set_config_db(**methodArgs)
             if rsp.success == True:
                 _logger.info("Successfully set the configuration database")
             else:
-                track_failure('appliance', 'cluster/confdb', rsp, methodArgs)
+                track_failure('appliance', 'cluster/configdb', rsp, methodArgs)
                 _logger.error("Failed to set the configuration database with:{}\n{}".format(
                     json.dumps(config.config_database, indent=4), rsp.data))
         if config.runtime_database != None:
@@ -433,9 +437,13 @@ class Appliance_Configurator(DeploymentBase):
             methodArgs = {'embedded': False, 'db_type': hvdbExtraConfig.pop('type'), 'host': hvdbExtraConfig.pop('host'),
                           'port': hvdbExtraConfig.pop('port'), 'secure': hvdbExtraConfig.pop('ssl'),
                           'db_keystore': hvdbExtraConfig.pop('ssl_keystore'), 'user': hvdbExtraConfig.pop('user'),
-                          'passwd': hvdbExtraConfig.pop('password', None), 'db_name': hvdbExtraConfig.pop('db_name'),
-                          'extra_config': hvdbExtraConfig
+                          'passwd': hvdbExtraConfig.pop('password', None), 'db_name': hvdbExtraConfig.pop('db_name')
                 }
+            if hvdbExtraConfig: # have extra config, prefix with hvdb_
+                extra_config = {}
+                for key in hvdbExtraConfig.keys():
+                    extra_config['hvdb_' + key if not key.startswith('hvdb_') else key] = hvdbExtraConfig.get(key)
+                methodArgs['extra_config'] = extra_config
             rsp = self.appliance.get_system_settings().cluster.set_runtime_db(**methodArgs)
             if rsp.success == True:
                 _logger.info("Successfully set the runtime database")
