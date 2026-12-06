@@ -12,8 +12,8 @@ from typing import Any
 
 from pyivia.core.federation import federations
 
-from .util.configure_util import deploy_pending_changes, config_base_dir
-from .util.data_util import Map, FILE_LOADER, optional_list, filter_list, to_camel_case, remap_keys, KUBE_CLIENT_SLEEP
+from .util.configure_util import deploy_pending_changes
+from .util.data_util import Map, FILE_LOADER, optional_list, filter_list, remap_keys, config_base_dir
 from .util.api_tracker import track_failure
 
 _logger = logging.getLogger(__name__)
@@ -485,7 +485,7 @@ class FED_Configurator(object):
     def _chain_template_name_to_id(self, template_name, chain_templates):
         return optional_list(filter_list('name', template_name, chain_templates))[0].get('id', template_name)
 
-    def _remap_sts_chain_keys(self, chain, chain_templates, mapping_rules) -> typing.Dict[str, typing.Any]:
+    def _remap_sts_chain_keys(self, chain, chain_templates, mapping_rules, attributes) -> typing.Dict[str, typing.Any]:
         remap = {"issuer": "issuer_",
                     "validation_key": "validation_",
                     "signature": "sign_",
@@ -494,6 +494,7 @@ class FED_Configurator(object):
         if "properties" in chain.keys():
             chain["self_properties"] = chain['properties'].get("myself", [])
             chain["partner_properties"] = chain['properties'].get("partner", [])
+            attribute_sources = chain['properties'].get("attributes", [])
             del chain['properties']
             for config_key in ["self_properties", "partner_properties"]:
                 for i, entry in enumerate(chain.get(config_key, [])):
@@ -509,6 +510,13 @@ class FED_Configurator(object):
                             entry['value'] = [self._mapping_rule_to_id(ruleName, rules=mapping_rules)] #Convert to id
                         entry["name"] = self._chain_index_to_prefix(chain.chain_template, entry.get("index", -1), chain_templates) + "." + entry["name"]
                         del entry["index"] #Convert index to chain template prefix and remove index from properties
+            if attribute_sources:
+                chain["attribute_sources"] = []
+                for attribute in attribute_sources:
+                    mapped_attribute = optional_list(filter_list('name', attribute['source'], attributes))[0]
+                    if mapped_attribute:
+                        attribute['source'] = mapped_attribute['id']
+                    chain["attribute_sources"].append(attribute)
         temp = {}
         for key, new_key_prefix in remap.items():
             if key in chain.keys()   and isinstance(chain.get(key), dict):
@@ -722,12 +730,13 @@ class FED_Configurator(object):
                 old_chains = optional_list(self.fed.sts.list_chains().json)
                 chain_templates = optional_list(self.fed.sts.list_templates().json)
                 mapping_rules = optional_list(self.factory.get_access_control().mapping_rules.list_rules().json)
+                attribute_sources = optional_list(self.factory.get_federation().attribute_sources.list_attribute_sources().json)
                 for chain in sts.chains:
                     existing = optional_list(filter_list('name', chain.name, old_chains))[0]
                     rsp = None
                     verb = None
                     methodArgs = copy.deepcopy(chain)
-                    methodArgs = self._remap_sts_chain_keys(methodArgs, chain_templates, mapping_rules)
+                    methodArgs = self._remap_sts_chain_keys(methodArgs, chain_templates, mapping_rules, attribute_sources)
                     _logger.debug("Remapped STS Chain Properties:\n{}".format(json.dumps(methodArgs, indent=4)))
                     if existing:
                         rsp = self.fed.sts.update_chain(existing['id'], **methodArgs)
@@ -1237,13 +1246,13 @@ class FED_Configurator(object):
                             "identity_uri": config.identity_mapping.properties.uri
                         })
 
-            if config.advance_configuration != None:
+            if config.advanced_configuration != None:
                 methodArgs.update({
-                        "adv_config_delegate_id": config.advance_configuration.active_delegate_id,
-                        "adv_config_mapping_rule": self._mapping_rule_to_id(config.advance_configuration.mapping_rule, 
+                        "adv_config_delegate_id": config.advanced_configuration.active_delegate_id,
+                        "adv_config_mapping_rule": self._mapping_rule_to_id(config.advanced_configuration.mapping_rule, 
                                                                                                 rules=self.mapping_rules),
-                        "adv_config_rule_type": config.advance_configuration.rule_type if \
-                                                                config.advance_configuration.rule_type else "JAVASCRIPT"
+                        "adv_config_rule_type": config.advanced_configuration.rule_type if \
+                                                                config.advanced_configuration.rule_type else "JAVASCRIPT"
                     })
 
         rsp = self.fed.federations.create_oidc_rp_partner(fedId, **methodArgs)
@@ -1457,13 +1466,13 @@ class FED_Configurator(object):
                             "identity_ssl_keystore": config.identity_mapping.properties.ssl_key_store,
                             "identity_uri": config.identity_mapping.properties.uri
                         })
-                if config.advance_configuration != None:
+                if config.advanced_configuration != None:
                     methodArgs.update({
-                            "adv_delegate_id": config.advance_configuration.active_delegate_id,
-                            "adv_mapping_rule": self._mapping_rule_to_id(config.advance_configuration.mapping_rule, 
+                            "adv_delegate_id": config.advanced_configuration.active_delegate_id,
+                            "adv_mapping_rule": self._mapping_rule_to_id(config.advanced_configuration.mapping_rule, 
                                                                                                 rules=self.mapping_rules),
-                            "adv_rule_type": config.advance_configuration.rule_type if \
-                                                        config.advance_configuration.rule_type != None else "JAVASCRIPT"
+                            "adv_rule_type": config.advanced_configuration.rule_type if \
+                                                        config.advanced_configuration.rule_type != None else "JAVASCRIPT"
                         })
             rsp = self.fed.federations.create_oidc_federation(**methodArgs)
             if rsp.success == True:
@@ -1809,7 +1818,7 @@ class FED_Configurator(object):
                 'The attribute mapping data.'
                 identity_mapping: typing.Optional[Federation_Common.Identity_Mapping]
                 'The identity mapping data.'
-                advance_configuration: typing.Optional[Federation_Common.Advanced_Configuration]
+                advanced_configuration: typing.Optional[Federation_Common.Advanced_Configuration]
                 'The advance configuration data. '
 
             class WSFed_Identity_Provider(typing.TypedDict):
