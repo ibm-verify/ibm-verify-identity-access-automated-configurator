@@ -1924,11 +1924,10 @@ class AAC_Configurator(object):
         if aac_config.mmfa != None:
             methodArgs = copy.deepcopy(aac_config.mmfa)
             if aac_config.api_protection != None and aac_config.api_protection.clients != None:
-                api_clients = optional_list(self.aac.api_protection.list_clients().json)
-                for client in api_clients:
-                    if client['name'] == aac_config.mmfa.client_id:
-                        methodArgs['client_id'] = client['clientId']
-                        break
+                api_client = optional_list(filter_list(
+                        'name', aac_config.mmfa.client_id, self.aac.api_protection.list_clients().json))[0]
+                if api_client:
+                    methodArgs['client_id'] = api_client['clientId']
             endpoints = methodArgs.pop("endpoints", None)
             if endpoints:
                 methodArgs.update({**endpoints})
@@ -2371,7 +2370,6 @@ class AAC_Configurator(object):
         self.pip_configuration(self.config.access_control)
         self.push_notifications(self.config.access_control)
         #self.server_connections(self.config.access_control)
-        self.mmfa_configuration(self.config.access_control)
         self.scim_configuration(self.config.access_control)
         self.fido2_configuration(self.config.access_control)
         if self.needsRestart == True:
@@ -2383,6 +2381,7 @@ class AAC_Configurator(object):
         if self.needsRestart == True:
             deploy_pending_changes(self.factory, self.config)
             self.needsRestart = False
+        self.mmfa_configuration(self.config.access_control)
         self.authentication_configuration(self.config.access_control)
         if self.needsRestart == True:
            deploy_pending_changes(self.factory, self.config)
