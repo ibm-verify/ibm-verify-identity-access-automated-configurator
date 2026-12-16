@@ -1,0 +1,278 @@
+{
+  "$schema": "https://json-schema.org/draft/2019-09/schema#",
+  "$id": "https://ibm-verify.github.io/ibm-verify-identity-access-automated-configurator/schemas/appliance/cluster.json",
+  "description": "Configuration for high availability clustering; as well as defining external configuration and runtime database connection properties.",
+  "type": "object",
+  "properties": {
+    "config_database": {
+      "$ref": "#/$defs/Database",
+      "description": "Configuration for the config database."
+    },
+    "runtime_database": {
+      "$ref": "#/$defs/Database",
+      "description": "Configuration for the runtime (HVDB) database."
+    },
+    "cluster": {
+      "$ref": "#/$defs/Cluster",
+      "description": "Configuration for Verify Identity Access High Availability cluster nodes."
+    },
+    "dsc": {
+      "$ref": "#/$defs/DSC",
+      "description": "Configuration for the Verify Identity Access Distributed Session Cache."
+    }
+  },
+  "$defs": {
+    "FailoverServer": {
+      "type": "object",
+      "description": "PostgreSQL failover connection properties.",
+      "properties": {
+        "address": {
+          "type": "string",
+          "description": "The IP address or hostname of the failover server."
+        },
+        "port": {
+          "type": "integer",
+          "description": "The port of the failover server."
+        },
+        "order": {
+          "type": "integer",
+          "description": "The order of the failover server. This will be used to indicate the order in which the array of failover servers will be configured in the JDBC settings."
+        }
+      }
+    },
+    "Database": {
+      "type": "object",
+      "description": "External database configuration. PKI required to connect to databases should be defined in the the `ssl_certificates` property.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "Database type.",
+          "enum": [
+            "postgresql",
+            "db2",
+            "oracle",
+            "mssql"
+          ]
+        },
+        "host": {
+          "type": "string",
+          "description": "Hostname or address of database."
+        },
+        "port": {
+          "type": "integer",
+          "description": "Port database is listening on.",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "ssl": {
+          "type": "boolean",
+          "description": "Enable SSL encryption of connections."
+        },
+        "ssl_keystore": {
+          "type": "string",
+          "description": "SSL database to use to verify connections. Only valid if ssl is ``True`` and type is ``oracle``."
+        },
+        "user": {
+          "type": "string",
+          "description": "Username to authenticate to database as."
+        },
+        "password": {
+          "type": "string",
+          "description": "Password to authenticate as username. Password is always required unless ``ms_auth`` is true (Kerberos authentication).",
+          "format": "password"
+        },
+        "db_name": {
+          "type": "string",
+          "description": "Name of the database instance to use."
+        },
+        "ms_auth": {
+          "type": "boolean",
+          "description": "Enable Kerberos authentication for the JDBC connection. This property is only valid if ``type`` is 'mssql'."
+        },
+        "mssql_keyfile": {
+          "type": "string",
+          "description": "The Kerberos keytab file to authenticate with. Only valid if ``ms_auth`` is True. The Keytab file must be uploaded as part of the Kerberos configuration."
+        },
+        "mssql_instance_name": {
+          "type": "string",
+          "description": "The database instance name to connect to. When it isn't specified, a connection is made to the default instance. This property is only valid if ``type`` is 'mssql'."
+        },
+        "mssql_trust_server_cert": {
+          "type": "boolean",
+          "description": "Set to ``true`` to specify that the driver doesn't validate the server TLS/SSL certificate. This property is only valid if ``type`` is 'mssql'."
+        },
+        "mssql_failover_partner": {
+          "type": "string",
+          "description": "The name of the failover server used in a database mirroring configuration. This property is used for an initial connection failure to the principal server. After you make the initial connection, this property is ignored."
+        },
+        "db_truststore": {
+          "type": "string",
+          "description": "The SSL Key Store which contains the trusted certificate of the Oracle DB requiring secure connectivity. This property is only valid if ``type`` is 'oracle'."
+        },
+        "driver_type": {
+          "type": "string",
+          "description": "The type of Oracle JDBC driver to use. This property is only valid if ``type`` is 'oracle'."
+        },
+        "failover_servers": {
+          "type": "array",
+          "description": "An ordered list of PostgreSQL failover servers for the Runtime database. This property is only valid if ``type`` is 'postgresql'",
+          "items": {
+            "$ref": "#/$defs/FailoverServer"
+          }
+        },
+        "db2_alt_address": {
+          "type": "string",
+          "description": "The IP or hostname of the fail-over server in DB2 HADR/ACR environments. This property is only valid if ``type`` is 'db2'"
+        },
+        "db2_alt_port": {
+          "type": "string",
+          "description": "The port of the fail-over server in DB2 HADR/ACR environments. This property is only valid if ``type`` is 'db2'"
+        },
+        "db2_ssl_version": {
+          "type": "string",
+          "description": "The SSL protocol version to use when communicating with the DB2 server. If not specified, the system default will be used. This property is only valid if ``type`` is 'db2'"
+        }
+      },
+      "required": [
+        "type",
+        "host",
+        "port",
+        "ssl",
+        "user",
+        "db_name"
+      ]
+    },
+    "Cluster": {
+      "type": "object",
+      "description": "High availability cluster configuration.",
+      "properties": {
+        "sig_file": {
+          "type": "string",
+          "description": "Signature file generated by the primary master; used to add nodes to the cluster."
+        },
+        "primary_master": {
+          "type": "string",
+          "description": "Verify Identity Access appliance designated as the primary master node."
+        },
+        "secondary_master": {
+          "type": "string",
+          "description": "Verify Identity Access appliance designated as the secondary master node."
+        },
+        "nodes": {
+          "type": "array",
+          "description": "Verify Identity Access appliance designated as nodes.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "restricted_nodes": {
+          "type": "array",
+          "description": "Verify Identity Access appliance designated as the restricted nodes.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "sig_file",
+        "primary_master"
+      ]
+    },
+    "DSC": {
+      "type": "object",
+      "description": "Distributed Session Cache configuration.",
+      "properties": {
+        "external_clients": {
+          "type": "boolean",
+          "description": "A flag indicating whether clients that are external to the cluster will need to use the DSC."
+        },
+        "port": {
+          "type": "integer",
+          "description": "The port over which DSC communication will take place. This parameter is required if external_clients is set to true.",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "use_ssl": {
+          "type": "boolean",
+          "description": "A flag indicating whether or not SSL should be used when communicating with the DSC. This parameter is required if external_clients is set to true."
+        },
+        "ssl_keyfile": {
+          "type": "string",
+          "description": "The keyfile that will house the SSL certificates used by the DSC. This parameter is required if use_ssl is set to true."
+        },
+        "ssl_label": {
+          "type": "string",
+          "description": "The name of the SSL certificate that will be presented to clients. This parameter is optional and can only be set if ssl_keyfile is set."
+        },
+        "ssl_ciphers": {
+          "type": "string",
+          "description": "Comma separated list of SSL ciphers permitted for use in TLS connections to the DSC. Valid values include: \"RSA_WITH_SHA224\", \"RSA_WITH_SHA256\", \"RSA_WITH_SHA384\", \"RSA_WITH_SHA512\", \"ECDSA_WITH_SHA224\", \"ECDSA_WITH_SHA256\", \"ECDSA_WITH_SHA384\", and \"ECDSA_WITH_SHA512\"."
+        },
+        "tls_12_cipher_specs": {
+          "type": "string",
+          "description": "Comma separated list of TLS 1.2 cipher specs permitted for use in TLS connections to the DSC."
+        },
+        "tls_13_cipher_specs": {
+          "type": "string",
+          "description": "Comma separated list of TLS 1.3 cipher specs permitted for use in TLS connections to the DSC."
+        },
+        "worker_threads": {
+          "type": "integer",
+          "description": "The number of worker threads that will be used."
+        },
+        "maximum_session_lifetime": {
+          "type": "integer",
+          "description": "The maximum lifetime of sessions within the DSC."
+        },
+        "maximum_session_list": {
+          "type": "integer",
+          "description": "The maximum number of sessions to return when a \"listSessions\" request is made to the DSC. Note this may have an impact on performance."
+        },
+        "client_grace_period": {
+          "type": "integer",
+          "description": "When a client is shut down we give the client a grace period (in seconds) to restart and register an interest in a session again before we remove the session from the session cache. This will give the client a chance to restart without losing sessions from the server. The value specified here should be similar to the idle timeout value for the session."
+        },
+        "connection_idle_timeout": {
+          "type": "integer",
+          "description": "The maximum length of time that a connection from a client can remain idle before it is closed by the server. A value of 0 indicates that connections will not be reused. The default value is 0."
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "cluster": {
+        "config_database": {
+          "type": "oracle",
+          "host": "127.0.10.1",
+          "port": 2484,
+          "user": "database_user",
+          "password": "database_password",
+          "ssl": true,
+          "ssl_keystore": "lmi_trust_store.kdb",
+          "db_name": "isva_config"
+        },
+        "runtime_database": {
+          "type": "postgresql",
+          "host": "postgresql",
+          "port": 5432,
+          "user": "postgres",
+          "password": "database_password or !secret macro",
+          "ssl": false,
+          "db_name": "isva_hvdb"
+        },
+        "cluster": {
+          "sig_file": "cluster/signature_file",
+          "primary_master": "isva.primary.master",
+          "secondary_master": "isva.secondary.master",
+          "nodes": [
+            "isva.node"
+          ],
+          "restricted_nodes": [
+            "isva.restricted.node"
+          ]
+        }
+      }
+    }
+  ]
+}

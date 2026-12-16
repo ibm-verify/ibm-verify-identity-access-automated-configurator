@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2019-09/schema#",
+  "$id": "https://ibm-verify.github.io/ibm-verify-identity-access-automated-configurator/schemas/webseal/kerberos.json",
+  "description": "The SPNEGO/Kerberos module can be used to enable SSO solutions to Microsoft (Active Directory) systems via Kerberos delegation. Kerberos is configured by setting properties by id and subsections. There are several top level id's which can be used to configure Kerberos Realms, Local Domain Realms, Certificate Authority paths and key files.",
+  "type": "object",
+  "properties": {
+    "libdefaults": {
+      "type": "object",
+      "description": "Key: value properties to configure as defaults. The name of keys are dependant on the Kerberos properties being set."
+    },
+    "realms": {
+      "type": "array",
+      "description": "List of Kerberos Realm's to configure.",
+      "items": {
+        "$ref": "#/$defs/Realm"
+      }
+    },
+    "domain_realms": {
+      "type": "array",
+      "description": "List of Kerberos Domain Realm's to configure.",
+      "items": {
+        "$ref": "#/$defs/Domain_Realm"
+      }
+    },
+    "keytabs": {
+      "type": "array",
+      "description": "List of files to import as Kerberos Keytab files.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "capaths": {
+      "type": "object",
+      "description": "Kerberos capaths configuration.",
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "Realm": {
+      "type": "object",
+      "description": "Kerberos realm configuration.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the Kerberos realm."
+        },
+        "properties": {
+          "type": "array",
+          "description": "List of key / value properties to configure for realm.",
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "required": ["name"]
+    },
+    "Domain_Realm": {
+      "type": "object",
+      "description": "Kerberos domain realm mapping.",
+      "properties": {
+        "realm": {
+          "type": "string",
+          "description": "Name of the Domain Realm."
+        },
+        "dns": {
+          "type": "string",
+          "description": "DNS suffix for the Domain Realm."
+        }
+      },
+      "required": ["realm", "dns"]
+    }
+  },
+  "examples": [
+    {
+      "kerberos": {
+        "libdefaults": {
+          "default_realm": "test.com"
+        },
+        "realms": [
+          {
+            "name": "test.com",
+            "properties": [
+              {
+                "kdc": "test.com"
+              }
+            ]
+          }
+        ],
+        "domain_realms": [
+          {
+            "name": "demo.com",
+            "dns": "test.com"
+          }
+        ],
+        "keytabs": [
+          "admin.keytab",
+          "user.keytab"
+        ]
+      }
+    }
+  ]
+}

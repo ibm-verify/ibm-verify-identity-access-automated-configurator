@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2019-09/schema#",
+  "$id": "https://ibm-verify.github.io/ibm-verify-identity-access-automated-configurator/schemas/webseal/ltpa.json",
+  "description": "A LTPA keyfile containing SSO configuration.",
+  "type": "array",
+  "items": {
+    "type": "string",
+    "description": "Path to LTPA keyfile to import."
+  },
+  "examples": [
+    {
+      "ltpa_keyfiles": [
+        "ltpasso.keys"
+      ]
+    }
+  ]
+}

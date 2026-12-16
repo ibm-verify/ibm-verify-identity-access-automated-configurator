@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2019-09/schema#",
+  "$id": "https://raw.githubusercontent.com/ibm-verify/ibm-verify-identity-access-automated-configurator/stable/docs/schemas/base/fips.json",
+  "description": "Verify Identity Access can be configured to FIPS compliance when required. FIPS compliance can only be enabled on new (unconfigured) deployments and should be enabled before any other configuration options are applied.",
+  "type": "object",
+  "properties": {
+    "fips_enabled": {
+      "type": "boolean",
+      "description": "Enable FIPS 140-2 Mode.",
+      "default": false
+    },
+    "tls_v10_enabled": {
+      "type": "boolean",
+      "description": "Allow TLS v1.0 for LMI sessions.",
+      "default": false
+    },
+    "tls_v11_enabled": {
+      "type": "boolean",
+      "description": "Allow TLS v1.1 for LMI sessions.",
+      "default": false
+    }
+  },
+  "required": [
+    "fips_enabled",
+    "tls_v10_enabled",
+    "tls_v11_enabled"
+  ],
+  "examples": [
+    {
+      "fips": {
+              "fips_enabled": true,
+              "tls_v10_enabled": false,
+              "tls_v11_enabled": false
+      }
+    }
+  ]
+}
